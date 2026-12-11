@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sunfall: The Last Canopy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Main 3D Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Screen Effects Overlays -->
+  <div id="damage-vignette" class="screen-overlay hidden"></div>
+  <div id="heal-vignette" class="screen-overlay hidden"></div>
+  <div id="corruption-vignette" class="screen-overlay"></div>
+
+  <!-- Center Crosshair -->
+  <div id="crosshair" class="hidden" aria-hidden="true">
+    <span class="ch-line ch-top"></span>
+    <span class="ch-line ch-bottom"></span>
+    <span class="ch-line ch-left"></span>
+    <span class="ch-line ch-right"></span>
+    <span class="ch-dot"></span>
+  </div>
+
+  <!-- ==================== TITLE SCREEN ==================== -->
+  <section id="title-screen" class="screen-layer">
+    <div class="title-backdrop">
+      <div class="title-eclipse">
+        <div class="eclipse-corona"></div>
+        <div class="eclipse-sun"></div>
+        <div class="eclipse-moon"></div>
+      </div>
+      <div class="title-canopy-silhouette"></div>
+      <div class="title-embers" id="title-embers"></div>
+    </div>
+
+    <div class="title-content">
+      <div class="title-badge">3D ACTION-ADVENTURE</div>
+      <h1 class="game-title">SUNFALL</h1>
+      <h2 class="game-subtitle">THE LAST CANOPY</h2>
+      <p class="game-tagline">REIGNITE THE FALLEN SUN. SURVIVE THE LIVING JUNGLE.</p>
+
+      <div class="title-lore">
+        Vaelkor, the Sun-Eater, devours the sky as his purple Shadow Kingdom consumes the canopy.
+        Enter the Magical Cave, align the Solar Conduit Altar, and strike him down before the sun dies.
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="btn btn-primary btn-xl">
+          <span class="btn-icon">&#9728;</span>
+          Enter the Canopy
+        </button>
+        <div class="title-secondary-row">
+          <button id="btn-title-armory" class="btn btn-secondary">
+            <span class="btn-icon">&#9876;</span>
+            Gun Armory
+          </button>
+          <button id="btn-title-settings" class="btn btn-secondary">
+            <span class="btn-icon">&#9881;</span>
+            Settings
+          </button>
+          <button id="btn-title-howto" class="btn btn-secondary">
+            <span class="btn-icon">&#10067;</span>
+            How to Play
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-bar">
+      <!-- Top-Left: Hero Panel + Live Minimap -->
+      <div class="hud-top-left">
+        <div class="solis-panel panel-glass">
+          <div class="solis-header">
+            <div class="solis-avatar" aria-hidden="true">
+              <svg viewBox="0 0 48 48" class="solis-crest">
+                <circle cx="24" cy="24" r="20" fill="#2a1608" stroke="#f5b041" stroke-width="2" />
+                <path d="M24 7 L28 18 L40 24 L28 30 L24 41 L20 30 L8 24 L20 18 Z" fill="#f39c12" />
+                <circle cx="24" cy="24" r="6" fill="#fff3c4" />
+              </svg>
+            </div>
+            <div class="solis-meta">
+              <div class="solis-name-row">
+                <span class="solis-name">SOLIS</span>
+                <span id="hud-level" class="lvl-pill">LVL 1</span>
+              </div>
+              <div class="solis-coins-row">
+                <span class="coin-icon" aria-hidden="true"></span>
+                <span id="hud-coins">0</span>
+                <span class="weapon-tag" id="hud-weapon-name">Solar Pistol</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hp-row">
+            <span class="hp-label">HP</span>
+            <div class="hp-bar-track">
+              <div id="hp-fill" class="hp-bar-fill" style="width: 100%"></div>
+              <span id="hp-text" class="hp-bar-text">100 / 100</span>
+            </div>
+          </div>
+
+          <div class="power-list">
+            <button id="btn-power-gun" class="power-btn active" type="button" title="Fire Gun (Space / Right-Click)">
+              <span class="power-icon">&#128299;</span>
+              <span class="power-info">
+                <span class="power-name">Fire Gun</span>
+                <span class="power-key">[Space / R-Click]</span>
+              </span>
+              <span class="power-cd" id="cd-gun"></span>
+            </button>
+
+            <button id="btn-power-beam" class="power-btn locked" type="button" title="Solar Beam (F)">
+              <span class="power-icon">&#9728;</span>
+              <span class="power-info">
+                <span class="power-name">Solar Beam</span>
+                <span class="power-key">[F]</span>
+              </span>
+              <span class="power-lock" id="lock-beam">&#128274;</span>
+              <span class="power-cd" id="cd-beam"></span>
+            </button>
+
+            <button id="btn-power-nova" class="power-btn locked" type="button" title="Solar Nova (Q)">
+              <span class="power-icon">&#10041;</span>
+              <span class="power-info">
+                <span class="power-name">Solar Nova</span>
+                <span class="power-key">[Q]</span>
+              </span>
+              <span class="power-lock" id="lock-nova">&#128274;</span>
+              <span class="power-cd" id="cd-nova"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="minimap-panel panel-glass">
+          <div class="minimap-header">
+            <span>MAP</span>
+            <span class="minimap-legend">
+              <i class="dot dot-cave" title="Magical Cave"></i>
+              <i class="dot dot-boss" title="Vaelkor"></i>
+              <i class="dot dot-lyra" title="Lyra"></i>
+            </span>
+          </div>
+          <canvas id="minimap-canvas" width="120" height="84"></canvas>
+        </div>
+      </div>
+
+      <!-- Top-Center: Live Eclipsing Sun, 3:00 Timer, Location & Boss HP -->
+      <div class="hud-top-center">
+        <div class="sun-status-panel panel-glass">
+          <div class="sun-status-top">
+            <div class="hud-eclipse-orb" aria-hidden="true">
+              <div class="hud-eclipse-corona"></div>
+              <div class="hud-eclipse-sun"></div>
+              <div id="hud-eclipse-shadow" class="hud-eclipse-shadow"></div>
+            </div>
+            <div class="sun-timer-block">
+              <div class="sun-alert-title">SUN BEING EATEN BY VAELKOR</div>
+              <div id="hud-timer" class="sun-timer">03:00</div>
+              <div id="hud-corruption" class="corruption-text">Shadow Kingdom: 0%</div>
+            </div>
+          </div>
+          <div class="sun-progress-track">
+            <div id="sun-progress-fill" class="sun-progress-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div id="hud-location" class="location-pill">The Last Canopy</div>
+
+        <div id="boss-hud" class="boss-hud panel-glass hidden">
+          <div class="boss-header">
+            <span class="boss-name">VAELKOR, THE SUN-EATER</span>
+            <span id="boss-hp-text" class="boss-hp-val">1000 / 1000</span>
+          </div>
+          <div class="boss-hp-track">
+            <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div id="tutorial-banner" class="tutorial-banner panel-glass hidden">
+          <div class="tutorial-top">
+            <div class="tutorial-badge">GUIDED OBJECTIVE (TIMER PAUSED)</div>
+            <button id="btn-skip-tutorial" class="btn btn-sm btn-ghost" type="button">Skip Tutorial</button>
+          </div>
+          <div id="tutorial-text" class="tutorial-text">
+            Follow the Blue Dot on your minimap to reach the Magical Cave, then press E to enter.
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Lyra Task, Armory, Settings, Pause -->
+      <div class="hud-top-right">
+        <button id="btn-lyra-task" class="hud-action-btn panel-glass" type="button" title="Switch Lyra Task (T)">
+          <span class="action-icon">&#10022;</span>
+          <span class="action-label" id="lyra-task-label">Lyra: Guard</span>
+          <span class="action-sub">[T]</span>
+        </button>
+        <button id="btn-hud-armory" class="hud-action-btn panel-glass" type="button" title="Solar Gun Armory">
+          <span class="action-icon">&#9876;</span>
+          <span class="action-label">Armory</span>
+        </button>
+        <button id="btn-hud-settings" class="hud-action-btn panel-glass" type="button" title="Settings">
+          <span class="action-icon">&#9881;</span>
+          <span class="action-label">Settings</span>
+        </button>
+        <button id="btn-hud-pause" class="hud-action-btn panel-glass" type="button" title="Pause (Esc)">
+          <span class="action-icon">&#10074;&#10074;</span>
+          <span class="action-label">Pause</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Dynamic Floating Overlays -->
+
+    <div id="vaelkor-subtitle" class="vaelkor-subtitle hidden">
+      <span class="subtitle-speaker" id="subtitle-speaker">VAELKOR</span>
+      <span class="subtitle-line" id="subtitle-line">The light fades... the Canopy is mine.</span>
+    </div>
+
+    <button id="interact-prompt" class="interact-prompt hidden" type="button">
+      <span class="key-cap">E</span>
+      <span id="interact-text">Enter Magical Cave</span>
+    </button>
+
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Bottom Controls Hint (Desktop) -->
+    <div id="controls-hint" class="controls-hint panel-glass">
+      <span><b>WASD</b> Move</span>
+      <span><b>Click Canvas / Mouse</b> Aim</span>
+      <span><b>Space / R-Click</b> Shoot</span>
+      <span><b>Shift</b> Dash</span>
+      <span><b>E</b> Interact</span>
+      <span><b>F</b> Solar Beam</span>
+      <span><b>Q</b> Solar Nova</span>
+      <span><b>T</b> Lyra Task</span>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobile-controls" class="mobile-controls">
+      <div id="joystick-zone" class="joystick-zone">
+        <div class="joystick-ring">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="mobile-action-cluster">
+        <button id="touch-beam" class="touch-btn touch-beam locked" type="button">
+          <span class="touch-icon">&#9728;</span>
+          <span>BEAM</span>
+        </button>
+        <button id="touch-nova" class="touch-btn touch-nova locked" type="button">
+          <span class="touch-icon">&#10041;</span>
+          <span>NOVA</span>
+        </button>
+        <button id="touch-dash" class="touch-btn touch-dash" type="button">
+          <span class="touch-icon">&#10148;</span>
+          <span>DASH</span>
+        </button>
+        <button id="touch-shoot" class="touch-btn touch-shoot" type="button">
+          <span class="touch-icon">&#128299;</span>
+          <span>SHOOT</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Solar Conduit Altar Puzzle Modal -->
+  <div id="modal-puzzle" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-title">
+    <div class="modal-card modal-puzzle-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="puzzle-title">SOLAR CONDUIT ALTAR</h2>
+          <p class="modal-sub">Rotate stone conduits 90° to channel golden light from the Sun Core to all 3 Power Seals.</p>
+        </div>
+        <button id="btn-close-puzzle" class="btn-close" type="button" aria-label="Close Puzzle">&times;</button>
+      </div>
+
+      <div class="puzzle-status-bar">
+        <div class="seal-pill" id="seal-status-top"><span class="seal-dot"></span> Top Seal</div>
+        <div class="seal-pill" id="seal-status-bl"><span class="seal-dot"></span> Bottom-Left Seal</div>
+        <div class="seal-pill" id="seal-status-br"><span class="seal-dot"></span> Bottom-Right Seal</div>
+      </div>
+
+      <div id="puzzle-grid" class="puzzle-grid" aria-label="Solar Conduit Grid"></div>
+
+      <div class="modal-footer">
+        <button id="btn-reset-puzzle" class="btn btn-secondary" type="button">Reset Conduits</button>
+        <span class="puzzle-hint-text">Click any conduit tile to rotate it 90° clockwise.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Solar Gun Armory Modal -->
+  <div id="modal-armory" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="armory-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="armory-title">SOLAR GUN ARMORY</h2>
+          <p class="modal-sub">Spend earned Solar Coins to forge and equip stronger 3D weapons.</p>
+        </div>
+        <div class="armory-wallet">
+          <span class="coin-icon"></span>
+          <span id="armory-coins">0</span> Coins
+        </div>
+        <button id="btn-close-armory" class="btn-close" type="button" aria-label="Close Armory">&times;</button>
+      </div>
+
+      <div id="armory-grid" class="armory-grid"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <h2 id="settings-title">SETTINGS</h2>
+        <button id="btn-close-settings" class="btn-close" type="button" aria-label="Close Settings">&times;</button>
+      </div>
+
+      <div class="settings-list">
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">Horror Background Music</div>
+            <div class="setting-desc">Procedural dread drone, tritone pads &amp; chimes</div>
+          </div>
+          <button id="toggle-music" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">Sound Effects &amp; Voices</div>
+            <div class="setting-desc">Gunshots, monster roars, hero cues &amp; heartbeat</div>
+          </div>
+          <button id="toggle-sfx" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-settings-done" class="btn btn-primary" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="modal-howto" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="howto-title">HOW TO PLAY</h2>
+        <button id="btn-close-howto" class="btn-close" type="button" aria-label="Close Guide">&times;</button>
+      </div>
+
+      <div class="howto-grid">
+        <div class="howto-step">
+          <div class="step-num">1</div>
+          <h3>Enter the Magical Cave</h3>
+          <p>Follow the <b>Blue Dot</b> on the minimap through The Last Canopy and press <b>E</b> (or click the prompt) at the glowing stone portal.</p>
+        </div>
+        <div class="howto-step">
+          <div class="step-num">2</div>
+          <h3>Align the Solar Conduit Altar</h3>
+          <p>Approach the golden altar inside the cave and press <b>E</b>. Rotate conduit tiles 90° to connect the center <b>Sun Core</b> to all <b>3 Power Seals</b>.</p>
+        </div>
+        <div class="howto-step">
+          <div class="step-num">3</div>
+          <h3>Awaken &amp; Hunt Vaelkor</h3>
+          <p>Solving the altar unlocks <b>Solar Beam [F]</b> and <b>Solar Nova [Q]</b>. Exit the cave and follow the <b>Red Dot</b> to Vaelkor before the 03:00 timer expires!</p>
+        </div>
+        <div class="howto-step">
+          <div class="step-num">4</div>
+          <h3>Command Lyra &amp; Upgrade</h3>
+          <p>Press <b>T</b> to switch Lyra between <b>Guard</b> (attacks enemies) and <b>Heal</b> (restores HP). Earn bonus coins for early victories to buy stronger 3D guns.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-howto-close" class="btn btn-primary" type="button">Ready to Fight</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / Victory / Game Over Modal -->
+  <div id="modal-endgame" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="endgame-title">
+    <div class="modal-card modal-compact text-center">
+      <div id="endgame-badge" class="endgame-badge">PAUSED</div>
+      <h2 id="endgame-title" class="endgame-title">THE CANOPY WAITS</h2>
+      <p id="endgame-subtitle" class="endgame-subtitle">Take a breath before returning to the eclipse.</p>
+
+      <div id="endgame-stats" class="endgame-stats hidden">
+        <div class="stat-box">
+          <span class="stat-label">Time Remaining</span>
+          <span class="stat-val" id="stat-time">00:00</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Bonus Coins</span>
+          <span class="stat-val" id="stat-coins">+0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Corruption Halted</span>
+          <span class="stat-val" id="stat-corruption">0%</span>
+        </div>
+      </div>
+
+      <div class="endgame-actions">
+        <button id="btn-end-resume" class="btn btn-primary" type="button">Resume</button>
+        <button id="btn-end-next" class="btn btn-primary hidden" type="button">Next Level</button>
+        <button id="btn-end-armory" class="btn btn-secondary" type="button">Armory</button>
+        <button id="btn-end-replay" class="btn btn-secondary" type="button">Play Again</button>
+        <button id="btn-end-title" class="btn btn-ghost" type="button">Title Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
